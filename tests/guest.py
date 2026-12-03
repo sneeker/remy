@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENTRY = struct.Struct('<H38sqqQ')
 
 
-def image(template, destination, files=None, once=None):
+def image(template, destination, files=None, once=None, readonly=False):
     data = bytearray(template.read_bytes())
     boots = [n for n in range(min(256, len(data) // 512))
              if data[n*512+3] == 0x88 and data[n*512+510:n*512+512] == b'\x55\xaa']
@@ -71,12 +71,13 @@ def image(template, destination, files=None, once=None):
                 struct.pack_into('<q', data, parent+40, new_root)
     data.extend(bytes((-len(data)) % 2048))
     total = len(data) // 512
-    if total - (offset + bitmap) >= bitmap*512*8:
+    covered = offset + bitmap + bitmap*512*8
+    if not readonly and total >= covered:
         raise ValueError('template allocation bitmap is too small')
     struct.pack_into('<q', data, boot*512+16, total-offset)
     struct.pack_into('<q', data, boot*512+24, new_root)
     first = offset + bitmap
-    for sector in range(offset+sectors, total):
+    for sector in range(offset+sectors, min(total, covered)):
         bit = sector-first
         data[(offset+1)*512+bit//8] |= 1 << (bit % 8)
     for sector in (16,18):

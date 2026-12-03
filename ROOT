@@ -22,6 +22,7 @@ session Remy in src = Remybase +
     Delivery
     Examples
     Silicon
+    Playback
     Export
 
 session Holy in "src/holy" = Remy +
@@ -29,3 +30,4 @@ session Holy in "src/holy" = Remy +
   theories
     HolyC
     Guest
+    Reel

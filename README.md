@@ -4,14 +4,12 @@ Pixel expressions compile to native x86_64 for TempleOS through an Isabelle/HOL 
 
 ## Build
 
+It uses Isabelle2026 and Python, plus NumPy and FFmpeg for video:
+
 ```sh
 make check
 make payload
 ```
-
-It uses:
-- Isabelle2026 and its bundled Poly/ML toolchain 
-- Python
 
 Copy `.build/payload/*` onto `C:/` in TempleOS and run:
 
@@ -23,7 +21,7 @@ Show(0);
 
 ## Usage
 
-The byte interpreter follows encoded jumps and consumes a synthetic return address through `ret`. Compare its result with `eval` using the same `x`, `y` and `t` arguments
+Compile, simulate and evaluate a shader, with both results returning `3`:
 
 ```sh
 .build/remy examples/Rings.remy /tmp/rings.bin
@@ -31,13 +29,15 @@ The byte interpreter follows encoded jumps and consumes a synthetic return addre
 .build/remy eval examples/Rings.remy 17 23 41
 ```
 
-Both evaluations return `3`. `make measure` compares the original stack backend with the current compiler on the three examples and reports bytes, static stack instructions and median host pixel kernel time
+Compare against the original stack backend:
+
+```sh
+make measure
+```
 
 ## Live
 
-The HOL packet builder serialises native code, its source snapshot and 512 reference rows for the trusted local compiler. The guest checks lengths, a checksum and every reference result before switching shaders between frames
-
-`make guest` tests a copy of an official TempleOS RedSea ISO and leaves a bootable image that starts `Live(0)` automatically. Start that image with COM1 attached to a Unix socket, then edit the watched source file
+Build a guest image, boot it and reload the shader on every edit:
 
 ```sh
 make guest TEMPLE_ISO=/path/to/TempleOS.ISO
@@ -47,25 +47,28 @@ qemu-system-x86_64 -m 512 -smp 2 -cdrom .build/guest.iso \
 python3 cli/watch.py examples/Rings.remy --socket /tmp/remy.sock
 ```
 
-The watcher keeps one transfer in flight and coalesces edits while awaiting its acknowledgement. Syntax errors and rejected packets leave the current shader running, and Escape stops the guest renderer and receiver
+## Movie
 
-## Correctness
+Build and boot a disc from any video with sound:
 
-Lexical bindings share the evaluation stack with spilled intermediates. The [allocator](src/Allocation.thy) keeps one intermediate in a register and adjusts variable offsets when it must spill, while the [branching compiler](src/Branches.thy) preserves the incoming frame and returns the expression result
+```sh
+make movie VIDEO=clip.mp4 TEMPLE_ISO=/path/to/TempleOS.ISO
+qemu-system-x86_64 -m 1024 -smp 2 -cdrom .build/movie.iso -boot d \
+  -audiodev pa,id=sound -device AC97,audiodev=sound
+```
 
-The [encoder](src/core/Encoding.thy) proves inversion and byte bounds for immediate operands and stack displacements, while [native lowering](src/core/Native.thy) uses the following register convention to keep pixel inputs available across expression evaluation
+Play it in TempleOS, using the up and down arrows for volume and Escape to stop:
 
-| Registers | Role |
-| --- | --- |
-| `r8`, `r9`, `rdx` | Preserved inputs `x`, `y`, `t` |
-| `rax` | Accumulator and result |
-| `rcx`, `rbx` | Scratch |
+```c
+#include "Movie.HC";
+Play;
+```
 
-![Source eval](media/correspondence.svg)
+Its [arithmetic](src/Playback.thy) is proved and [generated into HolyC](src/holy/Reel.thy), while the device code, copy loop and converter are not verified
 
 ## Silicon
 
-The executable interpreter is proved sound against the inductive x86 semantics, so anything `simulate64` returns is a genuine `returns64` run with the popped return address included. On top of that 50040 random machine states and programs with edge immediates, long and short loads, misaligned jumps and raw garbage bytes go through the model, and the 16325 it accepts run on the real CPU, which has to agree on every register, the stack pointer, the stack contents and every flag the model claims to know
+The interpreter is proved sound against the x86 semantics and replayed against the host CPU on random programs:
 
 ```sh
 python3 tests/silicon.py
@@ -73,12 +76,14 @@ python3 tests/silicon.py
 
 ## HolyC
 
-Isabelle now has a HolyC code generator target that lowers the whole verified compiler into 8000 lines of A normal HolyC with goto pattern matching, lifted lambdas, dictionary records and a tagged bignum runtime, so the compiler the proofs talk about runs natively inside TempleOS and produces the same bytes and diagnostics as the Poly/ML build
+The whole verified compiler also runs inside TempleOS as generated HolyC:
 
 ```c
 #include "C:/Shade.HC";
 Shade("(xor x y)");
 ```
+
+Check it against the Poly/ML build:
 
 ```sh
 make holy TEMPLE_ISO=/path/to/TempleOS.ISO
