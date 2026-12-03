@@ -1,6 +1,6 @@
 ISABELLE ?= isabelle
 
-.PHONY: all check measure payload guest holy clean
+.PHONY: all check measure payload guest holy movie clean
 
 all: .build/ready
 
@@ -24,7 +24,7 @@ measure: all
 payload: all
 	@mkdir -p .build/payload
 	@set -e; for name in Rings Weave Cells; do .build/remy examples/$$name.remy .build/payload/$$name.BIN; .build/remy vectors examples/$$name.remy .build/payload/$$name.DAT; cp examples/$$name.remy .build/payload/$$name.TXT; done
-	cp guest/Remy.HC guest/Hol.HC guest/Shade.HC .build/payload/
+	cp guest/Remy.HC guest/Hol.HC guest/Shade.HC guest/Movie.HC .build/payload/
 	cp .build/Holy.Guest/code/holy.HC .build/payload/Holy.HC
 
 guest: payload
@@ -32,6 +32,9 @@ guest: payload
 
 holy: payload
 	python3 tests/holy.py "$(TEMPLE_ISO)"
+
+movie: payload
+	python3 cli/movie.py "$(VIDEO)" "$(TEMPLE_ISO)" .build/movie.iso
 
 clean:
 	rm -rf .build

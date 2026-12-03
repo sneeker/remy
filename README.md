@@ -49,6 +49,25 @@ python3 cli/watch.py examples/Rings.remy --socket /tmp/remy.sock
 
 The watcher keeps one transfer in flight and coalesces edits while awaiting its acknowledgement. Syntax errors and rejected packets leave the current shader running, and Escape stops the guest renderer and receiver
 
+## Movie
+
+Convert any video with an audio track to 320×180, 16 colours and 48 kHz PCM, then build a TempleOS disc around it:
+
+```sh
+make movie VIDEO=clip.mp4 TEMPLE_ISO=/path/to/TempleOS.ISO
+qemu-system-x86_64 -m 1024 -smp 2 -cdrom .build/movie.iso -boot d \
+  -audiodev pa,id=sound -device AC97,audiodev=sound
+```
+
+Run in TempleOS, with Escape stopping playback:
+
+```c
+#include "Movie.HC";
+Play;
+```
+
+The AC97 DMA position selects each frame, so a slow host drops pictures instead of drifting from the sound. The player needs NumPy and FFmpeg on the host and is unverified HolyC, outside what the theorems cover
+
 ## Correctness
 
 Lexical bindings share the evaluation stack with spilled intermediates. The [allocator](src/Allocation.thy) keeps one intermediate in a register and adjusts variable offsets when it must spill, while the [branching compiler](src/Branches.thy) preserves the incoming frame and returns the expression result
